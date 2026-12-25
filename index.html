@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MarginMate — Break-even Calculator</title>
+<style>
+:root{color-scheme:light;--ink:#15352e;--muted:#56736a;--line:#dce7df;--paper:#f5f8f4;--accent:#13765e}*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;line-height:1.45}
+header{padding:34px max(22px,calc((100vw - 1120px)/2));background:#133a30;color:white}header h1{margin:0;font-size:1.65rem;letter-spacing:-.04em}header p{color:#d0e6db;margin:6px 0 0}
+main{max-width:1164px;margin:auto;padding:26px 22px 44px}.intro h2{font-size:clamp(1.8rem,4.5vw,2.65rem);line-height:1.12;letter-spacing:-.05em;margin:0 0 8px}.intro p{color:var(--muted);margin:0 0 24px}
+.layout{display:grid;grid-template-columns:minmax(270px, .8fr) minmax(0,1.35fr);gap:20px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 4px 18px #15352e08}
+h3{margin:0 0 16px;font-size:1.15rem}label{display:block;font-size:.86rem;font-weight:650;margin:12px 0 5px}input,select{width:100%;padding:12px;border:1px solid #a9c0b3;border-radius:9px;background:#fbfdfb;color:var(--ink);font:inherit}input:focus,select:focus{outline:3px solid #a2e3c8;outline-offset:1px}
+.actions{display:flex;gap:9px;margin-top:18px}button{border:0;border-radius:9px;padding:12px 15px;background:var(--accent);color:white;font-weight:700;font-size:.9rem;cursor:pointer}button.secondary{background:#eaf2ec;color:var(--ink)}button:focus-visible{outline:3px solid #84cdb5;outline-offset:2px}
+.results{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:15px;background:#f5f8f4;border-radius:12px;border:1px solid #e5ece7;min-width:0}.metric span{font-size:.8rem;color:var(--muted);display:block}.metric strong{font-size:clamp(1.12rem,2vw,1.65rem);display:block;margin-top:6px;overflow-wrap:anywhere}.hero{background:#dff3e8;border-color:#bbe0cc}.negative{color:#a1262c}.positive{color:#13765e}
+#notice{padding:12px;border-radius:8px;background:#fff4d8;color:#6c4b12;font-size:.86rem}#notice[hidden]{display:none}#chart{width:100%;height:240px;display:block;margin-top:12px}.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}.legend span::before{content:"";display:inline-block;width:13px;border-top:3px solid var(--legend);margin-right:6px;vertical-align:middle}
+details{margin-top:20px}summary{cursor:pointer;font-weight:650}ul{padding-left:20px;color:var(--muted);font-size:.88rem}.fine{font-size:.82rem;color:var(--muted)}footer{margin-top:20px;color:var(--muted);font-size:.78rem}
+@media(max-width:730px){.layout{grid-template-columns:1fr}.panel{padding:16px}header{padding:24px 22px}.results{gap:8px}.metric{padding:12px}}
+</style></head>
+<body><header><h1>MarginMate</h1><p>Open-source business math toolkit</p></header>
+<main><div class="intro"><h2>Know when you start making a profit.</h2><p>Explore your break-even point, planned profit and sales target in one place.</p></div>
+<div class="layout"><section class="panel"><h3>Business assumptions</h3><form id="form">
+<label for="currency">Currency</label><select id="currency"><option value="INR">Indian rupee (INR)</option><option value="USD">US dollar (USD)</option><option value="EUR">Euro (EUR)</option><option value="GBP">British pound (GBP)</option></select>
+<label for="price">Selling price per unit</label><input id="price" type="number" min=".01" step="any" required value="100">
+<label for="variable">Variable cost per unit</label><input id="variable" type="number" min="0" step="any" required value="60">
+<label for="fixed">Total fixed costs</label><input id="fixed" type="number" min="0" step="any" required value="10000">
+<label for="units">Planned sales (whole units)</label><input id="units" type="number" min="0" step="1" required value="300">
+<label for="target">Desired profit</label><input id="target" type="number" min="0" step="any" required value="5000">
+<div class="actions"><button type="submit">Calculate</button><button type="button" class="secondary" id="reset">Reset example</button></div>
+<p class="fine">Use the same time period for fixed costs, planned sales and desired profit. Changing the currency changes the display, not the exchange rate.</p></form></section>
+<section class="panel"><h3>Results</h3><p id="notice" role="alert" hidden></p><div class="results" id="results" aria-live="polite">
+<div class="metric hero"><span>Break-even units (minimum whole units)</span><strong id="breakEvenUnits">—</strong></div>
+<div class="metric hero"><span>Planned profit / loss</span><strong id="profit">—</strong></div>
+<div class="metric"><span>Contribution per unit</span><strong id="contribution">—</strong></div>
+<div class="metric"><span>P/V ratio</span><strong id="ratio">—</strong></div>
+<div class="metric"><span>Break-even revenue (exact, before rounding)</span><strong id="breakEvenRevenue">—</strong></div>
+<div class="metric"><span>Units for target profit</span><strong id="targetUnits">—</strong></div>
+<div class="metric"><span>Planned sales revenue</span><strong id="revenue">—</strong></div>
+<div class="metric"><span>Margin of safety (revenue)</span><strong id="margin">—</strong></div>
+</div><details open><summary>Revenue vs total cost</summary><canvas id="chart" role="img" aria-label="Chart of revenue and total cost against units sold"></canvas><div class="legend"><span style="--legend:#13765e">Revenue</span><span style="--legend:#ab7239">Total cost</span></div></details>
+<details><summary>Understand the formulas</summary><ul><li>Contribution = selling price − variable cost.</li><li>P/V ratio = contribution ÷ selling price × 100.</li><li>Break-even units = fixed costs ÷ contribution, rounded up.</li><li>Break-even revenue = fixed costs ÷ contribution margin ratio (decimal).</li><li>Profit = units × contribution − fixed costs.</li><li>Target units = (fixed costs + desired profit) ÷ contribution, rounded up.</li><li>Margin of safety = planned revenue − break-even revenue.</li></ul></details></section></div>
+<footer>Educational tool. Assumes one product, constant unit price and variable cost, and fixed costs within the relevant activity range. Runs entirely in your browser; no data is uploaded.</footer></main>
+<script>
+function calculate({price, variable, fixed, units, target}) {
+  if (![price, variable, fixed, units, target].every(Number.isFinite) || price <= 0 || [variable,fixed,units,target].some(v=>v < 0) || !Number.isSafeInteger(units)) throw new Error("Enter valid non-negative values, a positive selling price, and whole planned units.");
+  const contribution = price-variable;
+  const ratio=contribution/price;
+  const revenue=price*units, totalCost=fixed+variable*units;
+  const profit=contribution*units-fixed;
+  const wholeUnits=n=>Math.ceil(n-Math.max(1,Math.abs(n))*Number.EPSILON*4);
+  const breakEvenUnits=contribution>0?wholeUnits(fixed/contribution):null;
+  const breakEvenRevenue=contribution>0?fixed/ratio:null;
+  const targetUnits=contribution>0?wholeUnits((fixed+target)/contribution):null;
+  const margin=breakEvenRevenue!==null?revenue-breakEvenRevenue:null;
+  if (![contribution,ratio,revenue,totalCost,profit,breakEvenUnits,breakEvenRevenue,targetUnits,margin].filter(v=>v!==null).every(Number.isFinite)) throw new Error("Values are too large. Try smaller numbers.");
+  return {contribution,ratio,revenue,totalCost,profit,breakEvenUnits,breakEvenRevenue,targetUnits,margin};
+}
+const byId = id => document.getElementById(id);
+let current=null;
+function draw(input,result){
+  const canvas=byId("chart"), ctx=canvas.getContext("2d"), width=canvas.clientWidth, height=240;
+  if(!width)return;
+  const dpr=window.devicePixelRatio||1;canvas.width=width*dpr;canvas.height=height*dpr;ctx.scale(dpr,dpr);
+  const xMax=Math.max(10,input.units*1.25,(result.breakEvenUnits||0)*1.25);
+  const yMax=Math.max(1,input.price*xMax,input.fixed+input.variable*xMax);
+  if(!Number.isFinite(xMax)||!Number.isFinite(yMax))return;
+  const left=65,right=width-15,top=15,bottom=height-36;
+  const x=n=>left+n/xMax*(right-left),y=n=>bottom-n/yMax*(bottom-top);
+  ctx.font="11px system-ui";ctx.textBaseline="middle";ctx.fillStyle="#56736a";ctx.strokeStyle="#dce7df";ctx.lineWidth=1;
+  const compact=new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
+  for(let i=0;i<=4;i++){const v=yMax*i/4;ctx.beginPath();ctx.moveTo(left,y(v));ctx.lineTo(right,y(v));ctx.stroke();ctx.textAlign="right";ctx.fillText(compact.format(v),left-6,y(v));}
+  for(let i=0;i<=4;i++){const u=xMax*i/4;ctx.textAlign="center";ctx.fillText(compact.format(u),x(u),bottom+13);}
+  ctx.fillText("Units sold",(left+right)/2,height-5);
+  function line(start,end,color){ctx.strokeStyle=color;ctx.lineWidth=2.8;ctx.beginPath();ctx.moveTo(x(0),y(start));ctx.lineTo(x(xMax),y(end));ctx.stroke();}
+  line(0,input.price*xMax,"#13765e");line(input.fixed,input.fixed+input.variable*xMax,"#ab7239");
+  if(result.breakEvenUnits!==null){const exact=input.fixed/result.contribution;if(exact<=xMax){ctx.fillStyle="#15352e";ctx.beginPath();ctx.arc(x(exact),y(input.price*exact),4,0,Math.PI*2);ctx.fill();}}
+}
+function update(){
+ const form=byId("form"), notice=byId("notice");if(!form.reportValidity())return;
+ const input=Object.fromEntries(["price","variable","fixed","units","target"].map(key=>[key,byId(key).valueAsNumber]));
+ try{
+  const result=calculate(input);const money=new Intl.NumberFormat("en-IN",{style:"currency",currency:byId("currency").value,maximumFractionDigits:2});
+  const number=new Intl.NumberFormat("en-IN",{maximumFractionDigits:0});
+  for(const [key,value] of Object.entries(result)){const el=byId(key);if(!el)continue;el.textContent=value===null?"Not applicable":key==="ratio"?(value*100).toFixed(2)+"%":key.endsWith("Units")?number.format(value):money.format(value);}
+  byId("profit").className=result.profit<0?"negative":"positive";notice.hidden=result.contribution>0;
+  notice.textContent=result.contribution<=0?"Selling price must exceed variable cost for each additional sale to contribute toward fixed costs. No positive-contribution break-even or target is available.":"";
+  current={input,result};draw(input,result);
+ }catch(error){notice.textContent=error.message;notice.hidden=false;current=null;document.querySelectorAll(".metric strong").forEach(el=>el.textContent="—");const canvas=byId("chart");canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);}
+}
+byId("form").addEventListener("submit",e=>{e.preventDefault();update()});byId("reset").addEventListener("click",()=>{byId("form").reset();update()});byId("currency").addEventListener("change",update);window.addEventListener("resize",()=>{if(current)draw(current.input,current.result)});update();
+</script></body></html>
